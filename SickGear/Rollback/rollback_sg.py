@@ -543,12 +543,30 @@ class CacheDb(DBRollbackBase):
             8: self.rollback_8,
             9: self.rollback_9,
             10: self.rollback_10,
+            11: self.rollback_11,
         }
 
     def remove_queue_size_profile(self):
-        # undo 9 -> 10
+        # undo 10 -> 11, and 9 -> 10 of an earlier test build that used 10 for it
         self.log_load_msg('Remove column size_profile from show_queue')
         self.remove_existing_columns('show_queue', ['size_profile'])
+
+    def refill_provider_cache(self):
+        # undo 9 -> 10: the older code reads provider_cache, so it gets the kept releases of release_cache with their
+        # full links; release_cache and release_link stay, an upgrade again resumes from them
+        if not self.my_db.has_table('release_cache') or not self.my_db.has_table('provider_cache'):
+            return
+        self.log_load_msg('Refill provider_cache from release_cache')
+        new_cols = [_c['name'] for _c in self.my_db.select('pragma table_info([release_cache])')]
+        cols = [_c['name'] for _c in self.my_db.select('pragma table_info([provider_cache])')
+                if 'url' == _c['name'] or _c['name'] in new_cols]
+        has_link = self.my_db.has_table('release_link')
+        url = ("COALESCE(l.prefix, '') || c.link || COALESCE(l.suffix, '')", 'c.link')[not has_link]
+        self.my_db.mass_action([
+            ['DELETE FROM provider_cache'],
+            ['INSERT OR IGNORE INTO provider_cache ([%s]) SELECT %s FROM release_cache c%s' % (
+                '], ['.join(cols), ', '.join([('c.[%s]' % _c, url)['url' == _c] for _c in cols]),
+                ('', ' LEFT JOIN release_link l ON l.link_id = c.link_id')[has_link])]])
 
     def remove_queue_words(self):
         # undo 8 -> 9
@@ -562,15 +580,17 @@ class CacheDb(DBRollbackBase):
         self.remove_existing_columns('provider_cache', ['size', 'uid'])
 
     def rollback_test_100003(self):
-        # a test db has the data of production 10, and gets one step to reach its target
+        # a test db has the data of production 11, and gets one step to reach its target
         target = 7
         if 7 <= self.rollback_version < 100000:
-            target = min(self.rollback_version, 10)
-        if 10 == target:
+            target = min(self.rollback_version, 11)
+        if 11 == target:
             # special case: switch from test to released production
             self.log_load_msg('Switching db version number')
-        if 10 > target:
+        if 11 > target:
             self.remove_queue_size_profile()
+        if 10 > target:
+            self.refill_provider_cache()
         if 9 > target:
             self.remove_queue_words()
         if 8 > target:
@@ -619,7 +639,13 @@ class CacheDb(DBRollbackBase):
         self.set_db_version(4)  # set production db version
 
     # regular db rollbacks
+    def rollback_11(self):
+        self.remove_queue_size_profile()
+        self.set_db_version(10)
+
     def rollback_10(self):
+        self.refill_provider_cache()
+        # also removes what a db of the earlier test build at 10 can hold
         self.remove_queue_size_profile()
         self.set_db_version(9)
 
