@@ -543,17 +543,15 @@ class CacheDb(DBRollbackBase):
             8: self.rollback_8,
             9: self.rollback_9,
             10: self.rollback_10,
-            11: self.rollback_11,
         }
 
     def remove_queue_size_profile(self):
-        # undo 10 -> 11, and 9 -> 10 of an earlier test build that used 10 for it
+        # undo 9 -> 10
         self.log_load_msg('Remove column size_profile from show_queue')
         self.remove_existing_columns('show_queue', ['size_profile'])
 
     def refill_provider_cache(self):
-        # undo 9 -> 10: the older code reads provider_cache, so it gets the kept releases of release_cache with their
-        # full links; release_cache and release_link stay, an upgrade again resumes from them
+        # the older code reads provider_cache, so it gets the releases of a release_cache with their full links
         if not self.my_db.has_table('release_cache') or not self.my_db.has_table('provider_cache'):
             return
         self.log_load_msg('Refill provider_cache from release_cache')
@@ -580,17 +578,15 @@ class CacheDb(DBRollbackBase):
         self.remove_existing_columns('provider_cache', ['size', 'uid'])
 
     def rollback_test_100003(self):
-        # a test db has the data of production 11, and gets one step to reach its target
+        # a test db has the data of production 10, and gets one step to reach its target
         target = 7
         if 7 <= self.rollback_version < 100000:
-            target = min(self.rollback_version, 11)
-        if 11 == target:
+            target = min(self.rollback_version, 10)
+        if 10 == target:
             # special case: switch from test to released production
             self.log_load_msg('Switching db version number')
-        if 11 > target:
-            self.remove_queue_size_profile()
         if 10 > target:
-            self.refill_provider_cache()
+            self.remove_queue_size_profile()
         if 9 > target:
             self.remove_queue_words()
         if 8 > target:
@@ -639,13 +635,9 @@ class CacheDb(DBRollbackBase):
         self.set_db_version(4)  # set production db version
 
     # regular db rollbacks
-    def rollback_11(self):
-        self.remove_queue_size_profile()
-        self.set_db_version(10)
-
     def rollback_10(self):
+        # a cache.db of an earlier test build at 10 can hold release_cache, its rows go back to provider_cache
         self.refill_provider_cache()
-        # also removes what a db of the earlier test build at 10 can hold
         self.remove_queue_size_profile()
         self.set_db_version(9)
 
