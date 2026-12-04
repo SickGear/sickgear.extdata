@@ -361,42 +361,34 @@ class DBRollbackBase(RollbackBase):
         if result == kept_columns:
             raise ValueError('Column name not found: %s' % column)
 
-        kept_columns_names = []
+        kept_names = [_c['name'] for _c in kept_columns]
+
+        # the unique rules of the table, as UNIQUE on a column or UNIQUE (a, b), that use only kept columns
+        uniques = []
+        for cur_index in self.my_db.select('pragma index_list([%s])' % table):
+            if 'u' == cur_index['origin']:
+                cols = [_c['name'] for _c in self.my_db.select('pragma index_info([%s])' % cur_index['name'])]
+                if cols and all(_c in kept_names for _c in cols):
+                    uniques.append(cols)
+
+        # copy the old table schema, column by column, with its not null, default and unique rules
         final = []
-        pk = []
-
-        # copy the old table schema, column by column
         for column in kept_columns:
-
-            kept_columns_names.append(column['name'])
-
-            cl = [column['name'], column['type']]
-
-            '''
-            To be implemented if ever required
-            if column['dflt_value']:
-                cl.append(str(column['dflt_value']))
-
+            cl = ['[%s]' % column['name']] + ([], [column['type']])[bool(column['type'])]
             if column['notnull']:
-                cl.append(column['notnull'])
-            '''
+                cl.append('NOT NULL')
+            if None is not column['dflt_value']:
+                cl.append('DEFAULT %s' % column['dflt_value'])
+            if [column['name']] in uniques:
+                cl.append('UNIQUE')
+            final.append(' '.join(cl))
+        final += ['UNIQUE (%s)' % ', '.join('[%s]' % _c for _c in cols) for cols in uniques if 1 < len(cols)]
+        pk = [_c['name'] for _c in sorted([_c for _c in kept_columns if 0 != int(_c['pk'])], key=lambda _c: _c['pk'])]
+        if pk:
+            final.append('PRIMARY KEY (%s)' % ', '.join('[%s]' % _c for _c in pk))
 
-            if 0 != int(column['pk']):
-                pk.append(column['name'])
-
-            b = ' '.join(cl)
-            final.append(b)
-
-        # join all the table column creation fields
-        final = ', '.join(final)
-        kept_columns_names = ', '.join(kept_columns_names)
-
-        # generate sql for the new table creation
-        if 0 == len(pk):
-            sql = 'CREATE TABLE [%s_new] (%s)' % (table, final)
-        else:
-            pk = ', '.join(pk)
-            sql = 'CREATE TABLE [%s_new] (%s, PRIMARY KEY(%s))' % (table, final, pk)
+        kept_columns_names = ', '.join('[%s]' % _c for _c in kept_names)
+        sql = 'CREATE TABLE [%s_new] (%s)' % (table, ', '.join(final))
 
         # create new temporary table and copy the old table data across, barring the removed column
         self.my_db.action(sql)
@@ -405,7 +397,9 @@ class DBRollbackBase(RollbackBase):
 
         # copy the old indexes from the old table
         # noinspection SqlResolve
-        result = self.my_db.select('SELECT sql FROM sqlite_master WHERE tbl_name=? and type="index"', [table])
+        # an index of a unique rule has no sql, the new table makes it again from its rule
+        result = self.my_db.select('SELECT sql FROM sqlite_master WHERE tbl_name=? AND type="index"'
+                                   ' AND sql IS NOT NULL', [table])
 
         # remove the old table and rename the new table to take its place
         # noinspection SqlResolve
