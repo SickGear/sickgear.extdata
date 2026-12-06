@@ -247,7 +247,7 @@ class ConfigFile(RollbackBase):
         super(ConfigFile, self).__init__()
         self.filename = sickgear.CFG.filename
         self.backup_filename = '%s.bak' % self.filename
-        self.config_versions = {20: self.rollback_v20}
+        self.config_versions = {20: self.rollback_v20, 25: self.rollback_v25}
 
     def rollback_v20(self):
         global sickgear
@@ -269,6 +269,12 @@ class ConfigFile(RollbackBase):
         sickgear.CFG.write()
         sickgear.GROWL_HOST = new_host
         sickgear.GROWL_PASSWORD = new_pass
+
+    @staticmethod
+    def rollback_v25():
+        # 25 changed a usenet retention of 500, the old default, to 5000; the value stays
+        sickgear.CFG['General']['config_version'] = 24
+        sickgear.CFG.write()
 
     # Encryption Functions
     def encrypt(self, data, do_decrypt=False):
