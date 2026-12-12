@@ -741,13 +741,10 @@ class MainDb(DBRollbackBase):
         }
 
     def remove_20019(self):
-        # undo 20018 -> 20019, a db has the size profiles of the file size test version, the prev_name of the show
-        # folder rename, or both, and each is removed only where present
-        self.log_load_msg('Remove table profiles_sizes, size_profile_settings')
-        self.remove_table('profiles_sizes')
-        self.remove_table('size_profile_settings')
-        self.log_load_msg('Remove column size_profiles, prev_name from tv_shows')
-        self.remove_existing_columns('tv_shows', ['size_profiles', 'prev_name'])
+        # undo 20018 -> 20019 of the show folder rename; the size profiles of the file size test version, which also
+        # took 20019, are kept for a return to that version, its step finds them again
+        self.log_load_msg('Remove column prev_name from tv_shows')
+        self.remove_existing_columns('tv_shows', ['prev_name'])
 
     def remove_video_codec(self):
         # undo 20017 -> 20018
