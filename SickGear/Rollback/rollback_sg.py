@@ -741,8 +741,7 @@ class MainDb(DBRollbackBase):
         }
 
     def remove_20019(self):
-        # undo 20018 -> 20019 of the show folder rename; the size profiles of the file size test version, which also
-        # took 20019, are kept for a return to that version, its step finds them again
+        # undo 20018 -> 20019 of the show folder rename, keeping size profile tables and columns of a test version
         self.log_load_msg('Remove column prev_name from tv_shows')
         self.remove_existing_columns('tv_shows', ['prev_name'])
 
