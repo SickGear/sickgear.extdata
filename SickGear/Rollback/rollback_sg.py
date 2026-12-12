@@ -740,13 +740,14 @@ class MainDb(DBRollbackBase):
             20019: self.rollback_20019,
         }
 
-    def remove_size_profiles(self):
-        # undo 20018 -> 20019
+    def remove_20019(self):
+        # undo 20018 -> 20019, a db has the size profiles of the file size test version, the prev_name of the show
+        # folder rename, or both, and each is removed only where present
         self.log_load_msg('Remove table profiles_sizes, size_profile_settings')
         self.remove_table('profiles_sizes')
         self.remove_table('size_profile_settings')
-        self.log_load_msg('Remove column size_profiles from tv_shows')
-        self.remove_existing_columns('tv_shows', ['size_profiles'])
+        self.log_load_msg('Remove column size_profiles, prev_name from tv_shows')
+        self.remove_existing_columns('tv_shows', ['size_profiles', 'prev_name'])
 
     def remove_video_codec(self):
         # undo 20017 -> 20018
@@ -767,7 +768,7 @@ class MainDb(DBRollbackBase):
             # special case: switch from test to released production
             self.log_load_msg('Switching db version number')
         if 20019 > target:
-            self.remove_size_profiles()
+            self.remove_20019()
         if 20018 > target:
             self.remove_video_codec()
         if 20017 > target:
@@ -1167,7 +1168,7 @@ class MainDb(DBRollbackBase):
         self.set_db_version(20010)
 
     def rollback_20019(self):
-        self.remove_size_profiles()
+        self.remove_20019()
         self.set_db_version(20018)
 
     def rollback_20018(self):
@@ -1176,7 +1177,7 @@ class MainDb(DBRollbackBase):
 
     def rollback_20017(self):
         # also removes what a db of the old combined version 20017 can hold
-        self.remove_size_profiles()
+        self.remove_20019()
         self.remove_video_codec()
         self.remove_download_identity()
         self.set_db_version(20016)
