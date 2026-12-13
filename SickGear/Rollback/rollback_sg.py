@@ -738,6 +738,7 @@ class MainDb(DBRollbackBase):
             20017: self.rollback_20017,
             20018: self.rollback_20018,
             20019: self.rollback_20019,
+            20020: self.rollback_20020,
         }
 
     def remove_20019(self):
@@ -1162,6 +1163,10 @@ class MainDb(DBRollbackBase):
                                 ])
 
         self.set_db_version(20010)
+
+    def rollback_20020(self):
+        # undo 20019 -> 20020 of a test version, its size profile tables and columns are kept for a return to it
+        self.set_db_version(20019)
 
     def rollback_20019(self):
         self.remove_20019()
