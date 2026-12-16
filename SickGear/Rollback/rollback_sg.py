@@ -746,6 +746,7 @@ class MainDb(DBRollbackBase):
             20018: self.rollback_20018,
             20019: self.rollback_20019,
             20020: self.rollback_20020,
+            20021: self.rollback_20021,
         }
 
     def remove_20019(self):
@@ -1170,6 +1171,12 @@ class MainDb(DBRollbackBase):
                                 ])
 
         self.set_db_version(20010)
+
+    def rollback_20021(self):
+        # undo 20020 -> 20021, the per-actor character photos
+        self.log_load_msg('Remove column image_url from character_person_map')
+        self.remove_existing_columns('character_person_map', ['image_url'])
+        self.set_db_version(20020)
 
     def rollback_20020(self):
         # undo 20019 -> 20020 of a test version, its size profile tables and columns are kept for a return to it
