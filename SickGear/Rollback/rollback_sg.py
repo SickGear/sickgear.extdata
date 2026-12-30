@@ -486,6 +486,7 @@ class FailedDb(DBRollbackBase):
             # regular db rollbacks
             2: self.rollback_2,
             3: self.rollback_3,
+            4: self.rollback_4,
         }
 
     # standalone test db rollbacks (always rollback to a production db)
@@ -515,6 +516,12 @@ class FailedDb(DBRollbackBase):
                                 ['DELETE FROM backup_history WHERE indexer IN (0,1,2)'],
                                 ])
         self.set_db_version(1)
+
+    def rollback_4(self):
+        self.log_load_msg('Remove nzb_hash')
+        for cur_table in ('history', 'failed'):
+            self.remove_existing_columns(cur_table, ['nzb_hash'])
+        self.set_db_version(3)
 
     def rollback_3(self):
         # same as 100001
