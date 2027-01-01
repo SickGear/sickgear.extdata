@@ -728,6 +728,7 @@ class MainDb(DBRollbackBase):
             100008: self.rollback_100008,
             100009: self.rollback_100009,
             100010: self.rollback_100010,
+            100011: self.rollback_100011,
             # regular db's
             20004: self.rollback_20004,
             20005: self.rollback_20005,
@@ -763,6 +764,13 @@ class MainDb(DBRollbackBase):
         # undo 20016 -> 20017
         self.log_load_msg('Remove column puid, client, client_uid from history')
         self.remove_existing_columns('history', ['puid', 'client', 'client_uid'])
+
+    def rollback_100011(self):
+        # a test db of the size profiles on a production base, its size profile tables and columns are kept for a
+        # return to it, and the normal steps then take the db from its base to the version asked for
+        # shortcut: the base is found by the newest production column the db has, add a check when the base moves
+        self.log_load_msg('Switching db version number')
+        self.set_db_version((20019, 20021)[self.my_db.has_column('character_person_map', 'image_url')])
 
     def rollback_100010(self):
         # a test db has the data of production 20019, and gets one step to reach its target
