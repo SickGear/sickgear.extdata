@@ -695,21 +695,23 @@ class CacheDb(DBRollbackBase):
 
 
 class SnatchDb(DBRollbackBase):
-    # snatch.db, the releases the snatch cache keeps; it starts at 1, so there is nothing to roll back yet
+    # snatch.db, the releases the snatch cache keeps; it starts at 1
     def __init__(self):
         DBRollbackBase.__init__(self, dbname='snatch.db')
         self.db_versions = {
             # standalone test db rollbacks (db version >=100.000)
             # 100000: self.rollback_test_100000,
             # regular db rollbacks, the step that undoes version n is at n
-            # 2: self.rollback_2,
+            2: self.rollback_2,
         }
 
-    # the form of a regular db rollback, that undoes 1 -> 2
-    # def rollback_2(self):
-    #     self.log_load_msg('Remove column new_column from release_cache')
-    #     self.remove_existing_columns('release_cache', ['new_column'])
-    #     self.set_db_version(1)
+    def rollback_2(self):
+        # undo 1 -> 2
+        self.log_load_msg('Remove column not_scene from release_cache')
+        # the view reads the column, so it goes first, each version of SickGear makes its own view if missing at start
+        self.my_db.action('DROP VIEW IF EXISTS release_cache_url')
+        self.remove_existing_columns('release_cache', ['not_scene'])
+        self.set_db_version(1)
 
 
 class MainDb(DBRollbackBase):
